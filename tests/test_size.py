@@ -36,9 +36,9 @@ def test_every_single_notice_fits_unshortened():
         assert fit([row]) == [row]
 
 
-def test_size_matches_what_the_client_receives():
+def test_size_never_undercounts_what_the_client_receives():
     r = with_client(lambda c: c.call_tool("search_notices", {"query": "প্রোগ্রামিং প্রতিযোগিতা"}))
-    assert size(rows(r)) == wire_size(r)
+    assert size(rows(r)) >= wire_size(r)
 
 
 def test_fit_does_not_change_its_input():

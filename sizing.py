@@ -6,7 +6,7 @@ MIN_TEXT = 80
 
 
 def size(rows: list[dict]) -> int:
-    """Characters the client receives as text: the SDK sends each row as indented JSON."""
+    """Characters the client receives as text, at most: mcp 2.3 sends indented JSON, 2.4 compact."""
     return sum(len(json.dumps(r, ensure_ascii=False, indent=2)) for r in rows)
 
 

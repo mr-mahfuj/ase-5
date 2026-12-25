@@ -27,4 +27,6 @@ def test_max_results_limits():
 
 
 def test_no_match_is_an_empty_list():
-    assert rows(call("search_notices", {"query": "zzzqqq"})) == []
+    r = call("search_notices", {"query": "zzzqqq"})
+    # As text, mcp 2.3 sends no block and 2.4 sends "[]".
+    assert not r.is_error and r.structured_content["result"] == []
