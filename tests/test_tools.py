@@ -1,5 +1,5 @@
 """What each tool returns and says."""
-from helpers import call, rows, text
+from helpers import call, rows, text, with_client
 
 
 def test_search_rows_have_id_and_source():
@@ -18,3 +18,12 @@ def test_personal_notice_by_search_and_by_id():
 def test_unknown_id_says_what_to_do():
     r = call("get_notice", {"notice_id": "IIT-2026-999"})
     assert r.is_error and "search_notices" in text(r)
+
+
+def test_descriptions_point_to_each_other_and_hide_the_role():
+    tools = {t.name: t for t in with_client(lambda c: c.list_tools()).tools}
+    assert set(tools) == {"search_notices", "get_notice"}
+    assert "get_notice" in tools["search_notices"].description
+    assert "search_notices" in tools["get_notice"].description
+    assert set(tools["search_notices"].input_schema["properties"]) == {"query", "max_results"}
+    assert all(t.annotations.read_only_hint for t in tools.values())
