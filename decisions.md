@@ -100,3 +100,4 @@ Agent used: Claude Code (Claude Opus 5.6). It wrote the server code, the tests a
 | List the steps and the decisions, with options and the best choice for my card | TODO | I rejected the first plan |
 | Check that the decisions work with each other | TODO | The agent tested pairs on the real data; three choices changed (result size, rate limit, club notice). I approved the new plan |
 | Build it in small commits, without `prerequisite.md` | TODO | The size commit was first made with a failing test, because the best match could still be cut. The agent fixed and amended it. TODO: what I checked myself |
+| Merge and push to `main` | TODO | The first CI run failed: CI installed `mcp` 2.4.1, but the agent had tested on 2.3.0. Two tests depended on the older JSON format. The agent reproduced it on Python 3.12, fixed the tests and checked both versions |
