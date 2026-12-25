@@ -19,3 +19,21 @@ def test_old_write_calls_fail_even_for_faculty(action):
     wrote, after = with_client(use, role="faculty")
     assert wrote.is_error
     assert "IIT-2026-117" in text(after)
+
+
+FACULTY_QUERY = {"query": "question paper submission deadline", "max_results": 10}
+
+
+def test_faculty_can_find_faculty_notices():
+    assert "IIT-2026-140" in text(call("search_notices", FACULTY_QUERY, role="faculty"))
+
+
+@pytest.mark.parametrize("role", ["student", None, "", "admin"])
+def test_everyone_else_is_a_student(role):
+    found = rows(call("search_notices", FACULTY_QUERY, role=role))
+    assert found and all(n["access"] == "student" for n in found)
+
+
+def test_model_cannot_claim_a_role():
+    r = call("search_notices", {**FACULTY_QUERY, "user_role": "faculty"})
+    assert all(n["access"] == "student" for n in rows(r))

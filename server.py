@@ -7,6 +7,7 @@ Connect:  claude mcp add iit-notices -- python "<full path>/server.py"
 Callers already depend on ONE thing here: search_notices(query, max_results).
 The nightly script in clients/nightly.py uses it. Keep it working.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -22,12 +23,17 @@ BY_ID = {n["doc_id"]: n for n in NOTICES}
 mcp = MCPServer("iit-notices")
 
 
+def caller_role() -> str:
+    """Who is calling. Never a tool input: the model could then claim to be faculty."""
+    return "faculty" if os.environ.get("NOTICE_ROLE") == "faculty" else "student"
+
+
 @mcp.tool()
-def search_notices(query: str, max_results: int = 5, user_role: str = "student") -> list[dict]:
+def search_notices(query: str, max_results: int = 5) -> list[dict]:
     """Search."""
     if max_results < 1 or max_results > 20:
         raise ValueError("Error 400")
-    hits = retriever.search(query, user_role=user_role, k=max_results)
+    hits = retriever.search(query, user_role=caller_role(), k=max_results)
     return [BY_ID[h["doc_id"]] for h in hits]
 
 
