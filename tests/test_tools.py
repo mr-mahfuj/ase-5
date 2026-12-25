@@ -27,3 +27,10 @@ def test_descriptions_point_to_each_other_and_hide_the_role():
     assert "search_notices" in tools["get_notice"].description
     assert set(tools["search_notices"].input_schema["properties"]) == {"query", "max_results"}
     assert all(t.annotations.read_only_hint for t in tools.values())
+
+
+def test_errors_say_what_is_allowed():
+    r = call("search_notices", {"query": "midterm", "max_results": 50})
+    assert r.is_error and "1 to 20" in text(r) and "50" in text(r)
+    r = call("search_notices", {"query": "  "})
+    assert r.is_error and "keywords" in text(r)
