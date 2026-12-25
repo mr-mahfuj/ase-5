@@ -37,3 +37,11 @@ def test_everyone_else_is_a_student(role):
 def test_model_cannot_claim_a_role():
     r = call("search_notices", {**FACULTY_QUERY, "user_role": "faculty"})
     assert all(n["access"] == "student" for n in rows(r))
+
+
+def test_get_notice_checks_the_role():
+    assert rows(call("get_notice", {"notice_id": "IIT-2026-140"}, role="faculty"))[0]["id"] == "IIT-2026-140"
+    hidden = call("get_notice", {"notice_id": "IIT-2026-140"})
+    missing = call("get_notice", {"notice_id": "IIT-2026-999"})
+    assert hidden.is_error
+    assert text(hidden).replace("140", "999") == text(missing)

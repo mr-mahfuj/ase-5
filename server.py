@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from retrieval.search import Retriever, load_config, load_notices
 
@@ -28,13 +29,30 @@ def caller_role() -> str:
     return "faculty" if os.environ.get("NOTICE_ROLE") == "faculty" else "student"
 
 
+def as_result(notice: dict) -> dict:
+    """A copy with `id` added. `doc_id` stays for callers of the starter server."""
+    return {"id": notice["doc_id"], **notice}
+
+
 @mcp.tool()
 def search_notices(query: str, max_results: int = 5) -> list[dict]:
     """Search."""
     if max_results < 1 or max_results > 20:
         raise ValueError("Error 400")
     hits = retriever.search(query, user_role=caller_role(), k=max_results)
-    return [BY_ID[h["doc_id"]] for h in hits]
+    return [as_result(BY_ID[h["doc_id"]]) for h in hits]
+
+
+@mcp.tool()
+def get_notice(notice_id: str) -> dict:
+    """Get one notice by its ID."""
+    notice = BY_ID.get(notice_id.strip().upper())
+    # The search filter does not cover this path. Hidden and missing get the same answer,
+    # so a student cannot learn that a faculty notice exists.
+    if notice is None or (notice["access"] == "faculty" and caller_role() != "faculty"):
+        raise ToolError(f"No notice with ID {notice_id.strip()[:40]!r}. IDs look like IIT-2026-117. "
+                        "Use search_notices to find a notice by topic.")
+    return as_result(notice)
 
 
 if __name__ == "__main__":
