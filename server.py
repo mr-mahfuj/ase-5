@@ -1,20 +1,23 @@
-"""Starter MCP server for IIT notices. It works. It is also badly designed, on purpose.
+"""MCP server for IIT notices, designed for another university's agent. Read-only.
 
-Run:      python server.py            (stdio, for your coding agent)
-          python server.py --http     (HTTP on http://127.0.0.1:8765/mcp)
+Run:      python server.py                       stdio; the caller's role is NOTICE_ROLE
+          python server.py --http --port 8765    HTTP on http://127.0.0.1:<port>/mcp
+                                                 needs NOTICE_TOKENS="token1:student,token2:faculty"
 Connect:  claude mcp add iit-notices -- python "<full path>/server.py"
 
-Callers already depend on ONE thing here: search_notices(query, max_results).
-The nightly script in clients/nightly.py uses it. Keep it working.
+search_notices(query, max_results) has callers that cannot be updated (clients/nightly.py).
 """
+import argparse
 import os
 import sys
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+import uvicorn
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
+from access import RequireToken, find_token, parse_tokens
 from retrieval.search import Retriever, load_config, load_notices
 from sizing import fit
 from trust import clean
@@ -30,9 +33,20 @@ mcp = MCPServer("iit-notices")
 READ_ONLY = ToolAnnotations(read_only_hint=True)
 
 
-def caller_role() -> str:
-    """Who is calling. Never a tool input: the model could then claim to be faculty."""
-    return "faculty" if os.environ.get("NOTICE_ROLE") == "faculty" else "student"
+http_tokens: dict[str, str] | None = None  # set only when serving HTTP
+
+
+def caller_role(ctx: Context) -> str:
+    """Who is calling. Never a tool input: the model could then claim to be faculty.
+
+    Over HTTP the role is read from each request, not from the session, so a session
+    opened with one token gives nothing extra to another.
+    """
+    if http_tokens is None:
+        role = os.environ.get("NOTICE_ROLE")
+    else:
+        role = http_tokens.get(find_token(ctx.headers or {}, http_tokens))
+    return "faculty" if role == "faculty" else "student"
 
 
 def as_result(notice: dict) -> dict:
@@ -41,7 +55,7 @@ def as_result(notice: dict) -> dict:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def search_notices(query: str, max_results: int = 5) -> list[dict]:
+def search_notices(query: str, ctx: Context, max_results: int = 5) -> list[dict]:
     """Search official notices of IIT, University of Dhaka by topic: exams, class schedules,
     fees, deadlines, halls, labs, equipment, recruitment and club events.
 
@@ -63,12 +77,12 @@ def search_notices(query: str, max_results: int = 5) -> list[dict]:
         raise ToolError(f"max_results must be 1 to 20; you sent {max_results}. Try 5.")
     if not query.strip():
         raise ToolError('query is empty. Send a few keywords, such as "CSE 4115 midterm".')
-    hits = retriever.search(query, user_role=caller_role(), k=max_results)
+    hits = retriever.search(query, user_role=caller_role(ctx), k=max_results)
     return fit([as_result(BY_ID[h["doc_id"]]) for h in hits])
 
 
 @mcp.tool(annotations=READ_ONLY)
-def get_notice(notice_id: str) -> dict:
+def get_notice(notice_id: str, ctx: Context) -> dict:
     """Get the full text of one IIT notice when you already know its ID.
 
     Use this for an ID the user gave you or one returned by search_notices. To find notices
@@ -82,14 +96,27 @@ def get_notice(notice_id: str) -> dict:
     notice = BY_ID.get(notice_id.strip().upper())
     # The search filter does not cover this path. Hidden and missing get the same answer,
     # so a student cannot learn that a faculty notice exists.
-    if notice is None or (notice["access"] == "faculty" and caller_role() != "faculty"):
+    if notice is None or (notice["access"] == "faculty" and caller_role(ctx) != "faculty"):
         raise ToolError(f"No notice with ID {notice_id.strip()[:40]!r}. IDs look like IIT-2026-117. "
                         "Use search_notices to find a notice by topic.")
     return as_result(notice)
 
 
+def serve_http(port: int) -> None:
+    global http_tokens
+    http_tokens = parse_tokens(os.environ.get("NOTICE_TOKENS", ""))
+    if not http_tokens:
+        print("NOTICE_TOKENS has no valid token, so every request will get 401.", file=sys.stderr)
+    # Localhost only. For a real partner, put an HTTPS proxy in front.
+    uvicorn.run(RequireToken(mcp.streamable_http_app(), http_tokens), host="127.0.0.1", port=port)
+
+
 if __name__ == "__main__":
-    if "--http" in sys.argv:
-        mcp.run(transport="streamable-http", host="127.0.0.1", port=8765)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--http", action="store_true", help="serve HTTP instead of stdio")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if args.http:
+        serve_http(args.port)
     else:
         mcp.run()
