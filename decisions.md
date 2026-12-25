@@ -7,7 +7,14 @@ Repository URL:
 ## My card
 
 ```
-paste the output of: python -m scenario <your roll>
+Roll 1505
+  Client:          partner_http
+                   Another university's agent, over HTTP. Needs a bearer token, read-only, rate-limited.
+  Constraint:      read_only
+                   No tool may change any data. Not even for faculty.
+  Token budget:    600 tokens per tool result
+  Rate limit:      10 calls per minute (HTTP only)
+  Personal notice: IIT-2026-205  (your server must be able to find it)
 ```
 
 ## Decisions (one page at most)
