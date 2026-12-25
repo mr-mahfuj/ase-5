@@ -14,7 +14,7 @@ from helpers import SERVER, rows, text
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from access import parse_tokens
+from access import RateLimiter, parse_tokens
 
 TOKENS = "partner:student,prof:faculty,looper:student,other:student"
 
@@ -83,3 +83,34 @@ def test_partner_finds_the_personal_notice(url):
 def test_bad_token_entries_are_ignored():
     assert parse_tokens("a:student, b:faculty,c:admin,:faculty,d,,") == {"a": "student", "b": "faculty"}
     assert parse_tokens("") == {}
+
+
+def test_eleventh_call_is_refused_and_bad_calls_count(url):
+    async def use(c):
+        await c.list_tools()  # free
+        results = [await c.call_tool("search_notices", {"max_results": "bad"}) for _ in range(5)]
+        results += [await c.call_tool("search_notices", {"query": "CSE 4115 midterm"}) for _ in range(6)]
+        return results
+
+    results = with_token(url, "looper", use)
+    assert all(r.is_error for r in results[:5])
+    assert not any(r.is_error for r in results[5:10])
+    assert results[10].is_error and "10 calls per minute" in text(results[10])
+    # A new connection does not reset the count, and another token has its own.
+    search = lambda c: c.call_tool("search_notices", {"query": "CSE 4115 midterm"})
+    assert "10 calls per minute" in text(with_token(url, "looper", search))
+    assert not with_token(url, "other", search).is_error
+
+
+def test_window_slides():
+    now = [0.0]
+    limiter = RateLimiter(10, clock=lambda: now[0])
+    for i in range(10):
+        now[0] = float(i)
+        assert limiter.wait("a") == 0
+    now[0] = 59.0
+    assert limiter.wait("a") == 1
+    now[0] = 60.0
+    assert limiter.wait("a") == 0
+    assert limiter.wait("a") == 1
+    assert limiter.wait("b") == 0

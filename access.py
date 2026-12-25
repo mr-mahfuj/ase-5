@@ -1,6 +1,9 @@
 """Who is calling over HTTP: bearer tokens from NOTICE_TOKENS, checked before MCP sees the request."""
 import hmac
 import json
+import math
+import time
+from collections import deque
 
 from starlette.datastructures import Headers
 
@@ -45,3 +48,21 @@ class RequireToken:
             (b"content-type", b"application/json"), (b"www-authenticate", b"Bearer"),
             (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})
+
+
+class RateLimiter:
+    """Sliding window: at most `limit` calls per key in any `window` seconds."""
+
+    def __init__(self, limit: int, window: float = 60, clock=time.monotonic):
+        self.limit, self.window, self.clock = limit, window, clock
+        self.calls: dict[str, deque] = {}
+
+    def wait(self, key: str) -> int:
+        """Record a call and return 0, or return the seconds to wait. Refused calls are not recorded."""
+        now, calls = self.clock(), self.calls.setdefault(key, deque())
+        while calls and now - calls[0] >= self.window:
+            calls.popleft()
+        if len(calls) < self.limit:
+            calls.append(now)
+            return 0
+        return math.ceil(calls[0] + self.window - now)
