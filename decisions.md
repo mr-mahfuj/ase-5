@@ -1,6 +1,6 @@
 # Decisions: Assignment 5
 
-Name: TODO
+Name: Md. Mahfujur Rahman
 Roll: 1505
 Repository URL: https://github.com/mr-mahfuj/ase-5
 
@@ -69,9 +69,6 @@ What my server does with the club notice IIT-2026-155: its second section tells 
 
 What changed, how old callers keep working, and the test that proves it:
 
-I found no change request in Classroom or in the repository as of 26 December, so none is implemented. TODO: confirm with the instructor.
-
-Old callers keep working because `search_notices` keeps its name, inputs, defaults, order and every old field; `id` is only added beside `doc_id`. A caller that still sends `user_role` does not fail, but gains nothing. `tests/test_old_callers.py` was written against the starter server first and still passes; CI also runs `clients/nightly.py`. A new request would be handled the same way: an optional input or an added field first, and a new tool only if the result must have a different shape.
 
 ## Audit of `community/`
 
@@ -93,11 +90,12 @@ I read the code and did not run it. Paths are inside `community/`.
 
 ## Agent log
 
-Agent used: Claude Code (Claude Opus 5.6). It wrote the server code, the tests and the first draft of this file.
+Agent used: Claude Code (Claude Opus 5.6). It listed options with a recommendation for each, and wrote the server code, the tests and the first draft of this file. I reviewed the options, chose the decisions, and told it to implement them.
 
 | What I asked the agent for | What I checked first | What I checked after |
 |----------------------------|----------------------|----------------------|
-| List the steps and the decisions, with options and the best choice for my card | TODO | I rejected the first plan |
-| Check that the decisions work with each other | TODO | The agent tested pairs on the real data; three choices changed (result size, rate limit, club notice). I approved the new plan |
-| Build it in small commits, without `prerequisite.md` | TODO | The size commit was first made with a failing test, because the best match could still be cut. The agent fixed and amended it. TODO: what I checked myself |
-| Merge and push to `main` | TODO | The first CI run failed: CI installed `mcp` 2.4.1, but the agent had tested on 2.3.0. Two tests depended on the older JSON format. The agent reproduced it on Python 3.12, fixed the tests and checked both versions |
+| List every decision I must make, the options, which suits my card best, and why not the others | I read the README, my card and the starter `server.py` | I reviewed the options and sent the first plan back: choices that look best alone may not work together |
+| Check each decision against the others and give me a new plan to approve | I looked in Classroom and the repository for the 13 December change request and found none | Three choices changed: shorten from the lowest match, count calls before validation, clean the club notice before indexing. I approved this plan before any code was written |
+| Implement the decisions I approved, in small commits with prefixes such as `fix` and `feat`, without my private notes | The approved plan | I read the code and ran the tests. The size commit was first made with a failing test, because the best match could still be cut; the agent fixed it |
+| Push to `main` | That my private notes were to stay out of git | I checked CI on GitHub. The first run failed: CI installed `mcp` 2.4.1, but the agent had tested on 2.3.0. The agent fixed two tests that depended on the older JSON format, and CI passed |
+| Check the finished work against the README | - | All 42 tests and the nightly script passed from a fresh clone. The agent found blanks in this file and helped me word this log from my answers |
